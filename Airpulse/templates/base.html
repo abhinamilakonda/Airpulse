@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}AirPulse — Air Quality Monitor{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        :root {
+            --bg: #03141a;
+            --bg2: #06212b;
+            --bg3: #0a2d3b;
+            --card: rgba(6, 33, 43, 0.85);
+            --card-border: rgba(43, 255, 172, 0.15);
+            --accent: #2bffac;
+            --accent2: #00d2ff;
+            --accent3: #5fff88;
+            --text: #edfff8;
+            --text-muted: #82a89d;
+            --good: #00e676;
+            --moderate: #ffab40;
+            --poor: #ff5252;
+            --very-poor: #ea00ff;
+            --glow: 0 0 30px rgba(43,255,172,0.25);
+        }
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Animated background */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: 
+                radial-gradient(ellipse 80% 50% at 20% -10%, rgba(0,114,255,0.15) 0%, transparent 60%),
+                radial-gradient(ellipse 60% 40% at 80% 110%, rgba(123,47,255,0.12) 0%, transparent 60%),
+                radial-gradient(ellipse 40% 30% at 50% 50%, rgba(0,200,255,0.05) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Particle canvas */
+        #particles { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.4; }
+
+        /* NAV */
+        nav {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            z-index: 1000;
+            background: rgba(4, 13, 26, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--card-border);
+            padding: 0 2rem;
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .nav-logo {
+            font-family: 'Syne', sans-serif;
+            font-weight: 800;
+            font-size: 1.4rem;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, var(--accent), var(--accent3));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        @keyframes spinLogo {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .nav-logo i { 
+            font-size: 1.2rem; 
+            -webkit-text-fill-color: var(--accent); 
+            animation: spinLogo 4s linear infinite;
+        }
+        .nav-links { display: flex; gap: 0.25rem; align-items: center; }
+        .nav-links a {
+            color: var(--text-muted);
+            text-decoration: none;
+            padding: 0.45rem 0.9rem;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        .nav-links a:hover, .nav-links a.active {
+            color: var(--accent);
+            background: rgba(0,200,255,0.08);
+        }
+        .nav-links a.active { color: var(--accent); }
+
+        /* MAIN */
+        main {
+            position: relative;
+            z-index: 1;
+            padding-top: 80px;
+            min-height: 100vh;
+        }
+
+        /* Cards */
+        .card {
+            background: var(--card);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        .card:hover {
+            border-color: rgba(0,200,255,0.25);
+            box-shadow: var(--glow);
+        }
+
+        /* Section titles */
+        .section-title {
+            font-family: 'Syne', sans-serif;
+            font-weight: 700;
+            font-size: 1.6rem;
+            margin-bottom: 0.4rem;
+        }
+        .section-subtitle {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-bottom: 2rem;
+        }
+
+        /* Buttons */
+        .btn-primary {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: linear-gradient(135deg, var(--accent2), var(--accent));
+            color: #000;
+            font-family: 'Syne', sans-serif;
+            font-weight: 700;
+            font-size: 0.95rem;
+            padding: 0.75rem 1.8rem;
+            border-radius: 12px;
+            border: none;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 8px 24px rgba(43,255,172,0.3);
+            position: relative;
+            overflow: hidden;
+            z-index: 1;
+        }
+        .btn-primary::after {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%; right: 0; bottom: 0;
+            width: 100%;
+            background: rgba(255,255,255,0.2);
+            transform: skewX(-15deg);
+            transition: all 0.4s;
+            z-index: -1;
+            opacity: 1;
+        }
+        .btn-primary:hover { 
+            transform: translateY(-3px) scale(1.02); 
+            box-shadow: 0 12px 36px rgba(43,255,172,0.5), 0 0 15px rgba(0,210,255,0.4); 
+            color: #000;
+        }
+        .btn-primary:hover::after {
+            left: 100%;
+        }
+
+        .btn-ghost {
+            display: inline-flex; align-items: center; gap: 0.5rem;
+            background: transparent;
+            color: var(--accent);
+            border: 2px solid var(--accent);
+            font-family: 'Syne', sans-serif;
+            font-weight: 700;
+            font-size: 0.9rem;
+            padding: 0.65rem 1.5rem;
+            border-radius: 12px;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.3s;
+            box-shadow: 0 0 10px rgba(43,255,172,0.1);
+        }
+        .btn-ghost:hover { 
+            background: rgba(43,255,172,0.15); 
+            box-shadow: 0 0 20px rgba(43,255,172,0.4) inset, 0 0 20px rgba(43,255,172,0.4);
+            transform: translateY(-2px);
+            color: var(--accent);
+        }
+
+        /* AQI badge */
+        .aqi-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.35rem 1rem;
+            border-radius: 50px;
+            font-family: 'Syne', sans-serif;
+            font-weight: 700;
+            font-size: 0.85rem;
+            border: 1px solid currentColor;
+        }
+
+        /* Stat cards */
+        .stat-card {
+            padding: 1.25rem;
+            border-radius: 14px;
+            background: rgba(0,0,0,0.25);
+            border: 1px solid var(--card-border);
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+            transition: all 0.3s;
+        }
+        .stat-card:hover { transform: translateY(-3px); border-color: rgba(0,200,255,0.3); }
+        .stat-label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; }
+        .stat-value { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1.5rem; }
+        .stat-unit { font-size: 0.7rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
+
+        /* Pollutant progress bars */
+        .pollutant-bar { display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 0.75rem; }
+        .pollutant-bar-header { display: flex; justify-content: space-between; align-items: center; }
+        .pollutant-name { font-size: 0.8rem; font-weight: 500; font-family: 'JetBrains Mono', monospace; }
+        .pollutant-val { font-size: 0.75rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
+        .bar-track { height: 6px; background: rgba(255,255,255,0.06); border-radius: 10px; overflow: hidden; }
+        .bar-fill { height: 100%; border-radius: 10px; transition: width 1s cubic-bezier(0.4,0,0.2,1); }
+
+        /* Toast */
+        .toast {
+            position: fixed; bottom: 2rem; right: 2rem;
+            background: var(--bg3);
+            border: 1px solid var(--card-border);
+            padding: 1rem 1.5rem;
+            border-radius: 12px;
+            font-size: 0.875rem;
+            z-index: 9999;
+            animation: slideUp 0.3s ease;
+            backdrop-filter: blur(20px);
+        }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg); }
+        ::-webkit-scrollbar-thumb { background: rgba(0,200,255,0.2); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(0,200,255,0.4); }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            nav { padding: 0 1rem; }
+            .nav-links a span { display: none; }
+        }
+    </style>
+    {% block head %}{% endblock %}
+</head>
+<body>
+<canvas id="particles"></canvas>
+
+<nav>
+    <a href="{{ url_for('home') }}" class="nav-logo">
+        <i class="fas fa-wind" style="display:inline-block;"></i> AirPulse
+    </a>
+    <div class="nav-links">
+        <a href="{{ url_for('home') }}" class="{% if request.endpoint == 'home' %}active{% endif %}">
+            <i class="fas fa-home"></i><span>Home</span>
+        </a>
+        <a href="{{ url_for('search') }}" class="{% if request.endpoint == 'search' %}active{% endif %}">
+            <i class="fas fa-search"></i><span>Search</span>
+        </a>
+        {% set current_city = request.args.get('city') or request.cookies.get('last_city') %}
+        <a href="{{ url_for('dashboard', city=current_city) if current_city else url_for('search') }}" class="{% if request.endpoint == 'dashboard' %}active{% endif %}">
+            <i class="fas fa-gauge-high"></i><span>Dashboard</span>
+        </a>
+        <a href="{{ url_for('charts', city=current_city) if current_city else url_for('search') }}" class="{% if request.endpoint == 'charts' %}active{% endif %}">
+            <i class="fas fa-chart-area"></i><span>Charts</span>
+        </a>
+        <a href="{{ url_for('map_view', city=current_city) if current_city else url_for('search') }}" class="{% if request.endpoint == 'map_view' %}active{% endif %}">
+            <i class="fas fa-map-location-dot"></i><span>Map</span>
+        </a>
+        {% if session.get('user_id') %}
+        <a href="{{ url_for('history') }}" class="{% if request.endpoint == 'history' %}active{% endif %}">
+            <i class="fas fa-clock-rotate-left"></i><span>History</span>
+        </a>
+        {% endif %}
+        <a href="{{ url_for('health') }}" class="{% if request.endpoint == 'health' %}active{% endif %}">
+            <i class="fas fa-heart-pulse"></i><span>Health</span>
+        </a>
+        
+        <div style="width: 1px; height: 24px; background: rgba(255,255,255,0.1); margin: 0 0.5rem; display: inline-block;"></div>
+        
+        {% if session.get('user_id') %}
+            <a href="{{ url_for('logout') }}" class="btn-ghost" style="padding: 0.4rem 1rem; font-size: 0.85rem; border-radius: 8px;">
+                <i class="fas fa-sign-out-alt"></i><span>Logout</span>
+            </a>
+        {% else %}
+            <a href="{{ url_for('login') }}" class="btn-ghost" style="padding: 0.4rem 1rem; font-size: 0.85rem; border-radius: 8px;">
+                <i class="fas fa-sign-in-alt"></i><span>Login</span>
+            </a>
+            <a href="{{ url_for('register') }}" class="btn-primary" style="padding: 0.4rem 1rem; font-size: 0.85rem; border-radius: 8px;">
+                <i class="fas fa-user-plus"></i><span>Sign Up</span>
+            </a>
+        {% endif %}
+    </div>
+</nav>
+
+<main>
+    {% block content %}{% endblock %}
+</main>
+
+<script>
+// Aesthetic Leaves and Wind Particle System with Mouse Interaction
+(function() {
+    const canvas = document.getElementById('particles');
+    const ctx = canvas.getContext('2d');
+    let W, H;
+    let leaves = [];
+    let winds = [];
+    
+    // Mouse tracking
+    let mouseX = -1000;
+    let mouseY = -1000;
+    
+    window.addEventListener('mousemove', (e) => {
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+    });
+    window.addEventListener('mouseout', () => {
+        mouseX = -1000;
+        mouseY = -1000;
+    });
+    
+    function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+    window.addEventListener('resize', resize);
+    resize();
+    
+    // Create leaves (Tripled the amount for denser effect)
+    for (let i = 0; i < 120; i++) {
+        leaves.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            r: Math.random() * 8 + 4,
+            vx: (Math.random() - 0.5) * 1 + 0.5,
+            vy: Math.random() * 1 + 0.5,
+            angle: Math.random() * 360,
+            spin: (Math.random() - 0.5) * 4,
+            opacity: Math.random() * 0.4 + 0.3,
+            hue: Math.random() * 40 + 130 // Green to Teal hues
+        });
+    }
+    
+    // Create wind swooshes
+    for (let i = 0; i < 8; i++) {
+        winds.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            length: Math.random() * 200 + 100,
+            speed: Math.random() * 15 + 10,
+            opacity: 0,
+            maxOpacity: Math.random() * 0.15 + 0.05,
+            thickness: Math.random() * 2 + 1,
+            active: false,
+            delay: Math.random() * 200
+        });
+    }
+    
+    function drawLeaf(x, y, r, angle, opacity, hue) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle * Math.PI / 180);
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.quadraticCurveTo(r, -r/2, r, r/2);
+        ctx.quadraticCurveTo(0, r, 0, r);
+        ctx.quadraticCurveTo(-r, r/2, -r, -r/2);
+        ctx.closePath();
+        ctx.fillStyle = `hsla(${hue}, 70%, 50%, ${opacity})`;
+        ctx.fill();
+        ctx.restore();
+    }
+    
+    function draw() {
+        ctx.clearRect(0, 0, W, H);
+        
+        // Update and draw leaves
+        leaves.forEach(p => {
+            p.x += p.vx; 
+            p.y += p.vy;
+            p.angle += p.spin;
+            
+            // Add a slight sine wave to x motion for flutter
+            p.x += Math.sin(p.y / 30) * 0.5;
+            
+            // Mouse Repel Physics
+            const dx = p.x - mouseX;
+            const dy = p.y - mouseY;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            const repelRadius = 150;
+            
+            if (dist < repelRadius) {
+                const force = (repelRadius - dist) / repelRadius; // 0 to 1
+                p.x += (dx / dist) * force * 5; // pushed horizontally
+                p.y += (dy / dist) * force * 5; // pushed vertically
+                p.angle += force * 10; // extra spin when interacting
+            }
+            
+            if (p.x < -50) p.x = W + 50; 
+            if (p.x > W + 50) p.x = -50;
+            if (p.y > H + 50) {
+                p.y = -50;
+                p.x = Math.random() * W;
+            }
+            
+            drawLeaf(p.x, p.y, p.r, p.angle, p.opacity, p.hue);
+        });
+        
+        // Update and draw wind
+        winds.forEach(w => {
+            if (w.delay > 0) {
+                w.delay--;
+                return;
+            }
+            if (!w.active) {
+                w.active = true;
+                w.x = -w.length - Math.random() * 200;
+                w.y = Math.random() * H;
+            }
+            
+            w.x += w.speed;
+            
+            // Fade in and out
+            if (w.x < W / 2) {
+                w.opacity += 0.01;
+            } else {
+                w.opacity -= 0.01;
+            }
+            if (w.opacity > w.maxOpacity) w.opacity = w.maxOpacity;
+            if (w.opacity < 0) w.opacity = 0;
+            
+            ctx.beginPath();
+            ctx.moveTo(w.x, w.y);
+            // Wind curves slightly
+            ctx.quadraticCurveTo(w.x + w.length/2, w.y + Math.sin(w.x/100)*20, w.x + w.length, w.y - 30);
+            ctx.strokeStyle = `rgba(150, 255, 230, ${w.opacity})`;
+            ctx.lineWidth = w.thickness;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+            
+            if (w.x > W + 100) {
+                w.active = false;
+                w.delay = Math.random() * 300 + 100;
+                w.opacity = 0;
+            }
+        });
+        
+        requestAnimationFrame(draw);
+    }
+    draw();
+})();
+</script>
+
+{% block scripts %}{% endblock %}
+<script>
+    document.querySelectorAll('[data-style]').forEach(el => {
+        const existing = el.getAttribute('style') || '';
+        const additional = el.getAttribute('data-style');
+        el.setAttribute('style', existing + (existing && !existing.endsWith(';') ? ';' : '') + additional);
+        el.removeAttribute('data-style');
+    });
+</script>
+</body>
+</html>

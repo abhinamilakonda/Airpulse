@@ -1,0 +1,629 @@
+{% extends "base.html" %}
+{% block title %}{{ data.city }} Air Quality — AirPulse{% endblock %}
+
+{% block head %}
+<style>
+    .dashboard {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 2rem;
+    }
+
+    .city-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 1rem;
+        margin-bottom: 2rem;
+    }
+
+    .city-name-row {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+    }
+
+    .city-name {
+        font-family: 'Syne', sans-serif;
+        font-weight: 800;
+        font-size: 2.2rem;
+        letter-spacing: -0.02em;
+    }
+
+    .country-badge {
+        background: rgba(255, 255, 255, 0.07);
+        border: 1px solid var(--card-border);
+        padding: 0.3rem 0.7rem;
+        border-radius: 6px;
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        font-family: 'JetBrains Mono', monospace;
+    }
+
+    .timestamp {
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        margin-top: 0.3rem;
+    }
+
+    .action-btns {
+        display: flex;
+        gap: 0.5rem;
+    }
+
+    /* Hero AQI Card */
+    .aqi-hero {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.5rem;
+        margin-bottom: 1.5rem;
+    }
+
+    @media(max-width: 700px) {
+        .aqi-hero {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .aqi-main-card {
+        padding: 2.5rem;
+        border-radius: 20px;
+        background: var(--card);
+        border: 2px solid rgba(0, 200, 255, 0.4);
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        transition: all 0.4s ease;
+        box-shadow: 0 10px 30px -10px rgba(0,0,0,0.6), inset 0 0 0 2px rgba(0,200,255,0.1), inset 0 0 30px rgba(0, 200, 255, 0.15);
+    }
+    .aqi-main-card:hover {
+        border-color: rgba(43, 255, 172, 0.8);
+        box-shadow: 0 20px 40px -10px rgba(0,0,0,0.8), inset 0 0 0 3px rgba(43, 255, 172, 0.4), inset 0 0 40px rgba(43, 255, 172, 0.25), 0 0 25px rgba(43, 255, 172, 0.3);
+        transform: translateY(-5px);
+    }
+
+    .aqi-main-card::before {
+        content: '';
+        position: absolute;
+        top: -50%;
+        right: -30%;
+        width: 300px;
+        height: 300px;
+        border-radius: 50%;
+        background: radial-gradient(circle, var(--aqi-glow, rgba(0, 200, 255, 0.12)), transparent 70%);
+        pointer-events: none;
+    }
+
+    .aqi-number-display {
+        font-family: 'Syne', sans-serif;
+        font-weight: 800;
+        font-size: 5rem;
+        line-height: 1;
+        letter-spacing: -0.03em;
+        margin-bottom: 0.5rem;
+    }
+
+    .aqi-category-label {
+        font-family: 'Syne', sans-serif;
+        font-weight: 700;
+        font-size: 1.4rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .aqi-description {
+        color: var(--text-muted);
+        font-size: 0.875rem;
+        line-height: 1.5;
+        max-width: 280px;
+    }
+
+    .aqi-scale {
+        display: flex;
+        gap: 4px;
+        margin-top: 1.5rem;
+        align-items: center;
+    }
+
+    .aqi-scale-bar {
+        flex: 1;
+        height: 8px;
+        border-radius: 4px;
+        opacity: 0.4;
+        transition: opacity 0.3s;
+    }
+
+    .aqi-scale-bar.active {
+        opacity: 1;
+        box-shadow: 0 0 8px currentColor;
+    }
+
+    /* Weather card */
+    .weather-card {
+        padding: 2rem;
+        border-radius: 20px;
+        background: var(--card);
+        border: 2px solid rgba(0, 200, 255, 0.4);
+        transition: all 0.4s ease;
+        box-shadow: 0 10px 30px -10px rgba(0,0,0,0.6), inset 0 0 0 2px rgba(0,200,255,0.1), inset 0 0 30px rgba(0, 200, 255, 0.15);
+    }
+    .weather-card:hover {
+        border-color: rgba(43, 255, 172, 0.8);
+        box-shadow: 0 20px 40px -10px rgba(0,0,0,0.8), inset 0 0 0 3px rgba(43, 255, 172, 0.4), inset 0 0 40px rgba(43, 255, 172, 0.25), 0 0 25px rgba(43, 255, 172, 0.3);
+        transform: translateY(-5px);
+    }
+
+    .weather-main {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .weather-icon-img {
+        width: 60px;
+        height: 60px;
+        filter: drop-shadow(0 0 10px rgba(0, 200, 255, 0.3));
+    }
+
+    .weather-temp {
+        font-family: 'Syne', sans-serif;
+        font-weight: 800;
+        font-size: 3rem;
+        line-height: 1;
+    }
+
+    .weather-desc {
+        color: var(--text-muted);
+        font-size: 0.875rem;
+        margin-top: 0.25rem;
+    }
+
+    .weather-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+    }
+
+    .weather-item {
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+        padding: 0.75rem;
+        background: rgba(0, 0, 0, 0.2);
+        border-radius: 10px;
+        border: 1px solid var(--card-border);
+    }
+
+    .w-lbl {
+        font-size: 0.7rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    .w-val {
+        font-family: 'Syne', sans-serif;
+        font-weight: 600;
+        font-size: 1rem;
+    }
+
+    /* Pollutants Grid */
+    .pollutants-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .pollutant-card {
+        padding: 1.25rem;
+        border-radius: 16px;
+        background: var(--card);
+        border: 2px solid rgba(0, 200, 255, 0.4);
+        transition: all 0.3s;
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 10px 30px -10px rgba(0,0,0,0.6), inset 0 0 0 2px rgba(0,200,255,0.1), inset 0 0 30px rgba(0, 200, 255, 0.15);
+    }
+
+    .pollutant-card::after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: var(--p-color, var(--accent));
+        opacity: 0.6;
+    }
+
+    .pollutant-card:hover {
+        transform: translateY(-4px);
+        border-color: rgba(43, 255, 172, 0.8);
+        box-shadow: 0 20px 40px -10px rgba(0,0,0,0.8), inset 0 0 0 3px rgba(43, 255, 172, 0.4), inset 0 0 40px rgba(43, 255, 172, 0.25), 0 0 25px rgba(43, 255, 172, 0.3);
+    }
+
+    .p-name {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        margin-bottom: 0.5rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    .p-value {
+        font-family: 'Syne', sans-serif;
+        font-weight: 700;
+        font-size: 1.8rem;
+        line-height: 1;
+        margin-bottom: 0.2rem;
+    }
+
+    .p-unit {
+        font-size: 0.7rem;
+        color: var(--text-muted);
+        font-family: 'JetBrains Mono', monospace;
+    }
+
+    .p-bar-wrap {
+        margin-top: 0.75rem;
+    }
+
+    .p-bar-track {
+        height: 4px;
+        background: rgba(255, 255, 255, 0.06);
+        border-radius: 4px;
+        overflow: hidden;
+    }
+
+    .p-bar-fill {
+        height: 100%;
+        border-radius: 4px;
+        background: var(--p-color, var(--accent));
+        transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* Bottom row */
+    .bottom-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.5rem;
+    }
+
+    @media(max-width: 700px) {
+        .bottom-row {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @keyframes chartEnter {
+        from {
+            opacity: 0;
+            transform: translateY(30px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .mini-chart-card {
+        padding: 1.5rem;
+        border-radius: 20px;
+        background: var(--card);
+        border: 2px solid rgba(0, 200, 255, 0.4);
+        animation: chartEnter 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+        transition: all 0.4s ease;
+        box-shadow: 0 10px 30px -10px rgba(0,0,0,0.6), inset 0 0 0 2px rgba(0,200,255,0.1), inset 0 0 30px rgba(0, 200, 255, 0.15);
+    }
+    .mini-chart-card:hover {
+        border-color: rgba(43, 255, 172, 0.8);
+        box-shadow: 0 20px 40px -10px rgba(0,0,0,0.8), inset 0 0 0 3px rgba(43, 255, 172, 0.4), inset 0 0 40px rgba(43, 255, 172, 0.25), 0 0 25px rgba(43, 255, 172, 0.3);
+        transform: translateY(-5px);
+    }
+
+    .bottom-row .mini-chart-card:nth-child(1) {
+        animation-delay: 0.1s;
+    }
+
+    .bottom-row .mini-chart-card:nth-child(2) {
+        animation-delay: 0.25s;
+    }
+
+    .mini-card-title {
+        font-family: 'Syne', sans-serif;
+        font-weight: 700;
+        font-size: 0.95rem;
+        margin-bottom: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <!-- Header -->
+    <div class="city-header">
+        <div>
+            <div class="city-name-row">
+                <div class="city-name">{{ data.city }}</div>
+                {% set location_parts = [] %}
+                {% if data.district %}{% set _ = location_parts.append(data.district) %}{% endif %}
+                {% if data.state and data.state != data.district %}{% set _ = location_parts.append(data.state) %}{% endif %}
+                {% if data.country %}{% set _ = location_parts.append(data.country) %}{% endif %}
+                {% if location_parts %}
+                    <div class="country-badge">{{ location_parts | join(', ') }}</div>
+                {% endif %}
+                <span class="aqi-badge" data-style="color:{{ data.aqi_color }};border-color:{{ data.aqi_color }};">
+                    {{ data.aqi_emoji }} {{ data.aqi_label }}
+                </span>
+            </div>
+            <div class="timestamp"><i class="fas fa-clock"></i> Updated: {{ data.timestamp[:19].replace('T',' ') }} UTC
+            </div>
+        </div>
+        <div class="action-btns">
+            {% if data.lat and data.lon %}
+            {% endif %}
+            <a href="/charts?city={{ data.city }}{% if data.lat %}&lat={{ data.lat }}&lon={{ data.lon }}{% endif %}"
+                class="btn-primary"><i class="fas fa-chart-area"></i> View Charts</a>
+            <a href="/search" class="btn-ghost"><i class="fas fa-search"></i> New Search</a>
+        </div>
+    </div>
+
+    <!-- AQI + Weather Hero -->
+    <div class="aqi-hero">
+        <div class="aqi-main-card" data-style="--aqi-glow: {{ data.aqi_color }}33;">
+            <div
+                style="font-size:0.75rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:0.5rem;">
+                Air Quality Index</div>
+            <div class="aqi-number-display" data-style="color:{{ data.aqi_color }};">{{ data.aqi_100 }}</div>
+            <div class="aqi-category-label" data-style="color:{{ data.aqi_color }};">{{ data.aqi_label }}</div>
+            <div class="aqi-description">{{ data.aqi_description }}</div>
+
+            {% if data.precautions %}
+            <div
+                data-style="margin-top: 1rem; padding: 0.8rem; background: rgba(255,255,255,0.05); border-left: 3px solid {{ data.aqi_color }}; border-radius: 6px; animation: slideUp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: 0.3s;">
+                <strong data-style="color: {{ data.aqi_color }}; font-size: 0.85rem;"><i
+                        class="fas fa-shield-halved"></i> Precautions:</strong><br>
+                <span style="font-size: 0.85rem; color: var(--text-muted);">{{ data.precautions }}</span>
+            </div>
+            {% endif %}
+
+            <div class="aqi-scale">
+                {% for level, info in [('Good','#00e400'),('Moderate','#ffff00'),('Unhealthy for Sensitive
+                Groups','#ff7e00'),('Unhealthy','#ff0000'),('Very Unhealthy','#8f3f97'), ('Hazardous', '#7e0023')] %}
+                <div class="aqi-scale-bar {% if data.aqi_label == level %}active{% endif %}"
+                    data-style="background:{{ info }};color:{{ info }};" title="{{ level }}"></div>
+                {% endfor %}
+                <span
+                    style="font-size:0.7rem;color:var(--text-muted);margin-left:0.5rem;font-family:'JetBrains Mono',monospace;">AQI
+                    {{ data.aqi_100 }}</span>
+            </div>
+        </div>
+
+        {% if data.weather %}
+        <div class="weather-card">
+            <div
+                style="font-size:0.75rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:1rem;">
+                Current Weather</div>
+            <div class="weather-main">
+                <img class="weather-icon-img" src="https://openweathermap.org/img/wn/{{ data.weather.icon }}@2x.png"
+                    alt="{{ data.weather.description }}">
+                <div>
+                    <div class="weather-temp">{{ data.weather.temp }}°C</div>
+                    <div class="weather-desc">{{ data.weather.description }} · Feels {{ data.weather.feels_like }}°C
+                    </div>
+                </div>
+            </div>
+            <div class="weather-grid">
+                <div class="weather-item">
+                    <span class="w-lbl"><i class="fas fa-droplet"></i> Humidity</span>
+                    <span class="w-val">{{ data.weather.humidity }}%</span>
+                </div>
+                <div class="weather-item">
+                    <span class="w-lbl"><i class="fas fa-wind"></i> Wind</span>
+                    <span class="w-val">{{ data.weather.wind_speed }} km/h</span>
+                </div>
+                <div class="weather-item">
+                    <span class="w-lbl"><i class="fas fa-gauge"></i> Pressure</span>
+                    <span class="w-val">{{ data.weather.pressure }} hPa</span>
+                </div>
+                <div class="weather-item">
+                    <span class="w-lbl"><i class="fas fa-eye"></i> Visibility</span>
+                    <span class="w-val">{{ data.weather.visibility }} km</span>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Pollutants -->
+    <h2
+        style="font-family:'Syne',sans-serif;font-weight:700;font-size:1.1rem;margin-bottom:1rem;color:var(--text-muted);">
+        <i class="fas fa-flask"></i> POLLUTANT BREAKDOWN <span
+            style="font-size: 0.8rem; font-weight: normal; margin-left: 0.5rem; opacity: 0.7;">(Click cards for
+            info)</span>
+    </h2>
+    <div class="pollutants-grid">
+        {% set pollutants = [
+        ('PM2.5', data.pm2_5, 'μg/m³', '#ff6b6b', 75, 'Fine Particulate Matter: Tiny particles less than 2.5 microns
+        wide. Easily inhaled deep into the lungs and can enter the bloodstream, causing severe cardiovascular and
+        respiratory issues.'),
+        ('PM10', data.pm10, 'μg/m³', '#ffa94d', 150, 'Coarse Particulate Matter: Dust, pollen, and mold particles less
+        than 10 microns. Irritates the eyes, nose, and throat, and can worsen asthma symptoms.'),
+        ('CO', data.co, 'μg/m³', '#74c0fc', 10000, 'Carbon Monoxide: Colorless, odorless gas from fossil fuel exhaust.
+        Reduces the amount of oxygen reaching the body\'s organs and tissues.'),
+        ('NO₂', data.no2, 'μg/m³', '#a9e34b', 200, 'Nitrogen Dioxide: Primarily generated by vehicle emissions and power
+        plants. Aggravates respiratory diseases, particularly asthma, leading to respiratory symptoms.'),
+        ('SO₂', data.so2, 'μg/m³', '#f783ac', 350, 'Sulfur Dioxide: Produced by industrial burning of coal and oil.
+        Damages the respiratory system and contributes to the formation of acid rain.'),
+        ('O₃', data.o3, 'μg/m³', '#cc5de8', 180, 'Ground-level Ozone: Created by chemical reactions between pollutants
+        in sunlight. Reduces lung function and causes coughing, throat irritation, and chest pain.'),
+        ('NH₃', data.nh3, 'μg/m³', '#38d9a9', 200, 'Ammonia: A pungent gas linked to agricultural emissions. Contributes
+        to the formation of fine particulate matter (PM2.5) when reacting with other pollutants in the air.'),
+        ] %}
+        {% for name, val, unit, color, max_val, desc in pollutants %}
+        <div class="pollutant-card" data-style="--p-color:{{ color }}; cursor:pointer;"
+            data-name="{{ name }}" data-desc="{{ desc | replace('\n', ' ') | replace('  ', ' ') }}" data-color="{{ color }}"
+            onclick="showPollutantInfo(this.dataset.name, this.dataset.desc, this.dataset.color)">
+            <div class="p-name">{{ name }} <i class="fas fa-circle-info"
+                    style="font-size: 0.7rem; margin-left: 0.3rem; opacity: 0.6;"></i></div>
+            <div class="p-value" data-style="color:{{ color }};">{{ val }}</div>
+            <div class="p-unit">{{ unit }}</div>
+            <div class="p-bar-wrap">
+                <div class="p-bar-track">
+                    <div class="p-bar-fill" data-style="width:{{ [val/max_val*100, 100]|min }}%;"></div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Tooltip Modal / Toast -->
+    <div id="pollutantInfoToast"
+        style="position: fixed; bottom: -100px; left: 50%; transform: translateX(-50%); background: rgba(10,25,47,0.95); backdrop-filter: blur(10px); border: 1px solid var(--accent); padding: 1.5rem; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); z-index: 1000; width: 90%; max-width: 450px; transition: bottom 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); opacity: 0; pointer-events: none;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+            <div id="toastTitle" style="font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.2rem;"></div>
+            <button onclick="hidePollutantInfo()"
+                style="background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-size: 1.2rem;"><i
+                    class="fas fa-times"></i></button>
+        </div>
+        <div id="toastDesc" style="font-size: 0.9rem; color: var(--text); line-height: 1.5;"></div>
+    </div>
+    <!-- Bottom Row: Mini Charts -->
+    <div class="bottom-row">
+        <div class="mini-chart-card">
+            <div class="mini-card-title"><i class="fas fa-chart-line" style="color:var(--accent);"></i> 24h AQI Forecast
+            </div>
+            <canvas id="forecastChart" height="140"></canvas>
+        </div>
+        <div class="mini-chart-card">
+            <div class="mini-card-title"><i class="fas fa-chart-pie" style="color:var(--accent3);"></i> Pollutant
+                Distribution</div>
+            <canvas id="pieChart" height="140"></canvas>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script id="dashboard-data" type="application/json">
+{
+  "forecast": {{ data.forecast | tojson }},
+  "pm2_5": {{ data.pm2_5 }},
+  "pm10": {{ data.pm10 }},
+  "co": {{ data.co }},
+  "no2": {{ data.no2 }},
+  "so2": {{ data.so2 }},
+  "o3": {{ data.o3 }}
+}
+</script>
+<script>
+    const payload = JSON.parse(document.getElementById('dashboard-data').textContent);
+    const forecast = payload.forecast;
+    const pollutants = {
+        'PM2.5': payload.pm2_5,
+        'PM10': payload.pm10,
+        'CO': payload.co / 100,
+        'NO₂': payload.no2,
+        'SO₂': payload.so2,
+        'O₃': payload.o3
+    };
+
+    Chart.defaults.color = '#6b8fa8';
+    Chart.defaults.borderColor = 'rgba(0,200,255,0.08)';
+    Chart.defaults.animation = {
+        duration: 800,
+        easing: 'easeOutQuart'
+    };
+
+    // Forecast line chart
+    const labels = forecast.map(f => {
+        const d = new Date(f.dt * 1000);
+        return d.getHours() + ':00';
+    });
+    const aqiData = forecast.map(f => f.aqi);
+
+    new Chart(document.getElementById('forecastChart'), {
+        type: 'line',
+        data: {
+            labels,
+            datasets: [{
+                label: 'AQI',
+                data: aqiData,
+                borderColor: '#00c8ff',
+                backgroundColor: 'rgba(0,200,255,0.08)',
+                borderWidth: 2,
+                pointRadius: 3,
+                pointBackgroundColor: '#00c8ff',
+                tension: 0.4,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { beginAtZero: true, suggestedMax: 150, ticks: { font: { family: 'JetBrains Mono', size: 10 } }, grid: { color: 'rgba(0,200,255,0.05)' } },
+                x: { ticks: { maxTicksLimit: 8, font: { family: 'JetBrains Mono', size: 10 } }, grid: { display: false } }
+            }
+        }
+    });
+
+    // Pie chart
+    new Chart(document.getElementById('pieChart'), {
+        type: 'doughnut',
+        data: {
+            labels: Object.keys(pollutants),
+            datasets: [{
+                data: Object.values(pollutants),
+                backgroundColor: ['#ff6b6b', '#ffa94d', '#74c0fc', '#a9e34b', '#f783ac', '#cc5de8'],
+                borderColor: 'rgba(0,0,0,0.3)',
+                borderWidth: 2,
+                hoverOffset: 8
+            }]
+        },
+        options: {
+            responsive: true,
+            cutout: '65%',
+            plugins: {
+                legend: {
+                    position: 'right',
+                    labels: { font: { family: 'DM Sans', size: 11 }, boxWidth: 12, padding: 10 }
+                }
+            }
+        }
+    });
+
+    // Pollutant Toast Logic
+    function showPollutantInfo(name, desc, color) {
+        const toast = document.getElementById('pollutantInfoToast');
+        const titleObj = document.getElementById('toastTitle');
+        const descObj = document.getElementById('toastDesc');
+
+        titleObj.textContent = name;
+        titleObj.style.color = color;
+        descObj.textContent = desc;
+
+        toast.style.opacity = '1';
+        toast.style.pointerEvents = 'auto';
+        toast.style.bottom = '2rem';
+    }
+
+    function hidePollutantInfo() {
+        const toast = document.getElementById('pollutantInfoToast');
+        toast.style.opacity = '0';
+        toast.style.pointerEvents = 'none';
+        toast.style.bottom = '-100px';
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Search City — AirPulse{% endblock %}
+
+{% block head %}
+<style>
+.search-page {
+    min-height: calc(100vh - 80px);
+    display: grid;
+    place-items: center;
+    padding: 4rem 2rem;
+}
+.search-container { width: 100%; max-width: 600px; }
+.search-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 2.5rem;
+    letter-spacing: -0.02em;
+    margin-bottom: 0.5rem;
+}
+.search-sub { color: var(--text-muted); margin-bottom: 2.5rem; }
+.search-box {
+    position: relative;
+    margin-bottom: 1.5rem;
+}
+.search-icon {
+    position: absolute;
+    left: 1.2rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    font-size: 1rem;
+    pointer-events: none;
+}
+.search-input {
+    width: 100%;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 1.1rem 1.2rem 1.1rem 3.2rem;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 1.05rem;
+    outline: none;
+    transition: all 0.3s;
+}
+.search-input:focus {
+    border-color: var(--accent);
+    background: rgba(0,200,255,0.04);
+    box-shadow: 0 0 0 4px rgba(0,200,255,0.08);
+}
+.search-input::placeholder { color: var(--text-muted); }
+.search-btn {
+    width: 100%;
+    padding: 1rem;
+    font-size: 1rem;
+    border-radius: 14px;
+    justify-content: center;
+}
+.error-msg {
+    background: rgba(255,82,82,0.1);
+    border: 1px solid rgba(255,82,82,0.3);
+    color: #ff8a80;
+    padding: 0.9rem 1.2rem;
+    border-radius: 12px;
+    margin-bottom: 1.5rem;
+    font-size: 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+.popular-cities {
+    margin-top: 2.5rem;
+}
+.popular-title {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 0.75rem;
+}
+.city-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+.city-chip {
+    background: rgba(0,200,255,0.06);
+    border: 1px solid rgba(0,200,255,0.15);
+    color: var(--accent);
+    padding: 0.4rem 0.9rem;
+    border-radius: 50px;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+.city-chip:hover { background: rgba(0,200,255,0.12); border-color: var(--accent); transform: translateY(-2px); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="search-page">
+    <div class="search-container">
+        <h1 class="search-title">Find Your City</h1>
+        <p class="search-sub">Search any city worldwide to get real-time air quality data</p>
+
+        {% if error %}
+        <div class="error-msg">
+            <i class="fas fa-circle-exclamation"></i>
+            {{ error }}
+        </div>
+        {% endif %}
+
+        <form method="POST" action="/search">
+            <div class="search-box">
+                <i class="fas fa-magnifying-glass search-icon"></i>
+                <input
+                    type="text"
+                    name="city"
+                    class="search-input"
+                    placeholder="e.g. Mumbai, Delhi, London, New York..."
+                    autocomplete="off"
+                    autofocus
+                    id="cityInput"
+                >
+            </div>
+            <button type="submit" class="btn-primary search-btn">
+                <i class="fas fa-wind"></i> Check Air Quality
+            </button>
+            <button type="button" class="btn-ghost search-btn" style="margin-top: 1rem; border: 1px solid rgba(0,200,255,0.3); background: transparent; color: var(--accent); transition: all 0.3s;" onmouseover="this.style.background='rgba(0,200,255,0.1)'" onmouseout="this.style.background='transparent'" onclick="getLocation()" id="geoBtn">
+                <i class="fas fa-location-crosshairs"></i> Use My Location
+            </button>
+        </form>
+
+        <script>
+        async function getLocation() {
+            const btn = document.getElementById('geoBtn');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Locating...';
+
+            const fallbackToIP = async () => {
+                try {
+                    console.info("Using IP geolocation fallback...");
+                    const response = await fetch('https://get.geojs.io/v1/ip/geo.json');
+                    const data = await response.json();
+                    
+                    if (data && data.latitude && data.longitude) {
+                        window.location.href = `/geosearch?lat=${data.latitude}&lon=${data.longitude}`;
+                        return;
+                    }
+                } catch (err) {
+                    console.warn("IP geolocation failed", err);
+                }
+                alert("Geolocation failed or denied.");
+                btn.innerHTML = originalText;
+            };
+
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        window.location.href = `/geosearch?lat=${position.coords.latitude}&lon=${position.coords.longitude}`;
+                    },
+                    (error) => {
+                        console.warn("Browser geolocation failed or denied, falling back to IP", error);
+                        fallbackToIP();
+                    },
+                    { timeout: 10000, enableHighAccuracy: true }
+                );
+            } else {
+                console.warn("Geolocation API not supported, falling back to IP.");
+                fallbackToIP();
+            }
+        }
+        </script>
+
+        <div class="popular-cities">
+            <div class="popular-title"><i class="fas fa-fire-flame-curved"></i> Popular Searches</div>
+            <div class="city-chips">
+                {% for city in ['Delhi', 'Mumbai', 'Beijing', 'London', 'New York', 'Tokyo', 'Paris', 'Dubai', 'Singapore', 'Sydney', 'Los Angeles', 'Seoul'] %}
+                <div class="city-chip" onclick="document.getElementById('cityInput').value='{{ city }}'">
+                    <i class="fas fa-location-dot" style="font-size:0.7rem;"></i> {{ city }}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

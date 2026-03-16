@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}{{ data.city }} Interactive AQI Map — AirPulse{% endblock %}
+
+{% block head %}
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+<style>
+.map-page { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+.map-header {
+    text-align: center;
+    margin-bottom: 2rem;
+    animation: slideUpFade 0.6s ease both;
+}
+.map-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 2.2rem;
+    letter-spacing: -0.02em;
+    margin-bottom: 0.5rem;
+}
+.map-subtitle {
+    color: var(--text-muted);
+    font-size: 1.05rem;
+}
+
+.map-container-wrap {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 20px;
+    padding: 1rem;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+    animation: slideUpFade 0.6s ease 0.2s both;
+}
+
+#aqiMap {
+    width: 100%;
+    height: 60vh;
+    min-height: 400px;
+    border-radius: 12px;
+    z-index: 1; /* Keep below nav */
+}
+
+/* Custom Marker Styling */
+.custom-pin {
+    width: 40px;
+    height: 40px;
+    background: var(--marker-color);
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg);
+    position: relative;
+    box-shadow: 0 0 15px var(--marker-color);
+    border: 2px solid #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: bounce 2s infinite cubic-bezier(0.28, 0.84, 0.42, 1);
+}
+.custom-pin::after {
+    content: '';
+    width: 14px;
+    height: 14px;
+    background: #fff;
+    border-radius: 50%;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+
+@keyframes bounce {
+    0%, 100% { transform: scale(1) rotate(-45deg); }
+    50% { transform: scale(1.15) rotate(-45deg); box-shadow: 0 0 25px var(--marker-color); }
+}
+
+/* Leaflet Popup Styling Override to match aesthetic */
+.leaflet-popup-content-wrapper {
+    background: rgba(10,25,47,0.95) !important;
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--accent);
+    color: var(--text);
+    border-radius: 12px;
+}
+.leaflet-popup-tip {
+    background: rgba(10,25,47,0.95) !important;
+    border-top: 1px solid var(--accent);
+    border-left: 1px solid var(--accent);
+}
+.leaflet-popup-content { margin: 15px 20px; text-align: center; }
+.popup-city { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1.2rem; margin-bottom: 0.2rem; }
+.popup-aqi { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 2rem; line-height: 1; margin: 0.5rem 0;}
+.popup-desc { color: var(--text-muted); font-size: 0.85rem; }
+@keyframes slideUpFade {
+    0% { opacity: 0; transform: translateY(30px); }
+    100% { opacity: 1; transform: translateY(0); }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="map-page">
+    <div class="map-header">
+        <h1 class="map-title" data-style="color: {{ data.aqi_color }};">
+            <i class="fas fa-map-location-dot"></i> {{ data.city }}
+        </h1>
+        <div class="map-subtitle">
+            {% set location_parts = [] %}
+            {% if data.district %}{% set _ = location_parts.append(data.district) %}{% endif %}
+            {% if data.state and data.state != data.district %}{% set _ = location_parts.append(data.state) %}{% endif %}
+            {% if data.country %}{% set _ = location_parts.append(data.country) %}{% endif %}
+            {% if location_parts %}
+                <span style="font-weight: 600; color: var(--text);">
+                    {{ location_parts | join(', ') }}
+                </span> | 
+            {% endif %}
+            Interactive Air Quality Map
+        </div>
+    </div>
+
+    <div class="map-container-wrap">
+        <div id="aqiMap"></div>
+    </div>
+    
+    <div style="text-align:center;margin:3rem 0 1rem; animation: slideUpFade 0.6s ease 0.4s both;">
+        <a href="/dashboard?city={{ data.city }}{% if data.lat %}&lat={{ data.lat }}&lon={{ data.lon }}{% endif %}" class="btn-primary"><i class="fas fa-gauge-high"></i> Back to Dashboard</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const lat = parseFloat("{{ data.lat }}");
+    const lon = parseFloat("{{ data.lon }}");
+    const color = "{{ data.aqi_color }}";
+    const city = "{{ data.city|replace('\"', '\\\"') }}";
+    const aqi = parseInt("{{ data.aqi_100 }}", 10);
+    const label = "{{ data.aqi_label }}";
+    const emoji = "{{ data.aqi_emoji }}";
+
+    // Initialize map
+    const map = L.map('aqiMap', {
+        zoomControl: false // Customizing zoom placement later if needed
+    }).setView([lat, lon], 12);
+
+    // Add Satellite tiled maps (Esri World Imagery)
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+        maxZoom: 18
+    }).addTo(map);
+
+    // Add custom zoom control to top right
+    L.control.zoom({ position: 'topright' }).addTo(map);
+
+    // Create custom pulsing icon
+    const customIcon = L.divIcon({
+        className: 'custom-pin-wrap',
+        html: `<div class="custom-pin" style="--marker-color: ${color};"></div>`,
+        iconSize: [40, 40],
+        iconAnchor: [20, 40], // Point of the pin
+        popupAnchor: [0, -40]  // Offset for popup
+    });
+
+    // Add marker
+    const marker = L.marker([lat, lon], {icon: customIcon}).addTo(map);
+
+    // Prepare location string
+    const country = "{{ data.country|default('', true)|replace('\"', '\\\"') }}";
+    const state = "{{ data.state|default('', true)|replace('\"', '\\\"') }}";
+    const district = "{{ data.district|default('', true)|replace('\"', '\\\"') }}";
+    
+    let locationParts = [];
+    if (district) locationParts.push(district);
+    if (state && state !== district) locationParts.push(state);
+    if (country) locationParts.push(country);
+    
+    let locationStr = locationParts.join(', ');
+
+    // Add popup content
+    const popupContent = `
+        <div class="popup-city">${city}</div>
+        ${locationStr ? `<div class="popup-location" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;">${locationStr}</div>` : ''}
+        <div class="popup-aqi" style="color: ${color};">${aqi}</div>
+        <div class="popup-desc">${emoji} ${label}</div>
+    `;
+    
+    // Bind popup and open immediately
+    marker.bindPopup(popupContent, {
+        closeButton: false,
+        className: 'custom-aqi-popup',
+        autoClose: false // Keep it open for user to see immediately
+    }).openPopup();
+
+    // Map also gets a subtle overlay tint for the specific location radius
+    L.circle([lat, lon], {
+        color: color,
+        fillColor: color,
+        fillOpacity: 0.15,
+        radius: 8000, // 8km radius
+        weight: 1
+    }).addTo(map);
+});
+</script>
+{% endblock %}

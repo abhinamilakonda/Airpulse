@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+{% block title %}Health Advice — AirPulse{% endblock %}
+
+{% block head %}
+<style>
+.health-page { max-width: 1100px; margin: 0 auto; padding: 2rem; }
+.aqi-level-cards {
+    display: grid;
+    gap: 1.25rem;
+    margin: 2rem 0;
+}
+.level-card {
+    padding: 2.5rem;
+    border-radius: 20px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 2rem;
+    align-items: center;
+    transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    position: relative;
+    overflow: hidden;
+    animation: slideUpFade 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes slideUpFade {
+    0% { opacity: 0; transform: translateY(30px); }
+    100% { opacity: 1; transform: translateY(0); }
+}
+.level-card:nth-child(1) { animation-delay: 0.1s; }
+.level-card:nth-child(2) { animation-delay: 0.15s; }
+.level-card:nth-child(3) { animation-delay: 0.2s; }
+.level-card:nth-child(4) { animation-delay: 0.25s; }
+.level-card:nth-child(5) { animation-delay: 0.3s; }
+.level-card:nth-child(6) { animation-delay: 0.35s; }
+
+.level-card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 6px;
+    background: var(--lc-color);
+    box-shadow: 0 0 15px rgba(var(--lc-rgb), 0.5);
+    transition: width 0.3s;
+}
+.level-card:hover { 
+    transform: translateY(-6px); 
+    border-color: rgba(var(--lc-rgb), 0.4);
+    box-shadow: 0 15px 35px rgba(0,0,0,0.2), 0 0 20px rgba(var(--lc-rgb), 0.1);
+}
+.level-card:hover::before { width: 8px; }
+@media(max-width:700px) { .level-card { grid-template-columns: 1fr; text-align: center; justify-items: center; } }
+.lc-aqi-box {
+    width: 90px;
+    height: 90px;
+    border-radius: 20px;
+    background: rgba(var(--lc-rgb), 0.12);
+    border: 2px solid rgba(var(--lc-rgb), 0.3);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.1rem;
+    color: var(--lc-color);
+    flex-shrink: 0;
+    transition: transform 0.3s;
+}
+.level-card:hover .lc-aqi-box { transform: scale(1.05); }
+
+.lc-label {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.6rem;
+    color: var(--lc-color);
+    margin-bottom: 0.5rem;
+    letter-spacing: -0.02em;
+}
+.lc-desc { color: var(--text-muted); font-size: 1rem; line-height: 1.7; margin-bottom: 1.25rem; font-family: 'DM Sans', sans-serif;}
+.lc-groups { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1.25rem; }
+@media(max-width:700px) { .lc-groups { justify-content: center; } }
+.lc-group {
+    padding: 0.4rem 0.85rem;
+    border-radius: 50px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    background: rgba(var(--lc-rgb), 0.15);
+    border: 1px solid rgba(var(--lc-rgb), 0.25);
+    color: var(--lc-color);
+    letter-spacing: 0.01em;
+}
+.lc-tips { display: flex; flex-direction: column; gap: 0.5rem; }
+.lc-tip { display: flex; align-items: flex-start; gap: 0.7rem; font-size: 0.9rem; line-height: 1.5; color: var(--text); }
+@media(max-width:700px) { .lc-tip { justify-content: center; text-align: left; } }
+.lc-tip-icon { color: var(--lc-color); margin-top: 0.15rem; flex-shrink: 0; font-size: 1rem; }
+.lc-emoji { 
+    font-size: 3.5rem; 
+    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    filter: drop-shadow(0 4px 10px rgba(0,0,0,0.3));
+}
+.level-card:hover .lc-emoji { transform: scale(1.2) rotate(8deg); }
+
+/* Pollutant guide */
+.pollutant-guide {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1rem;
+    margin: 2rem 0;
+}
+.pg-card {
+    padding: 1.5rem;
+    border-radius: 16px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+}
+.pg-name { font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 1rem; margin-bottom: 0.25rem; }
+.pg-full { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.75rem; }
+.pg-info { font-size: 0.82rem; color: var(--text); line-height: 1.6; }
+.pg-limit {
+    margin-top: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 8px;
+    background: rgba(0,0,0,0.2);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--accent);
+    border: 1px solid var(--card-border);
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="health-page">
+    <div style="margin-bottom:3rem; text-align: center; animation: slideUpFade 0.6s ease both;">
+        <h1 style="font-family:'Syne',sans-serif;font-weight:800;font-size:3rem;letter-spacing:-0.03em;margin-bottom:0.8rem; background: linear-gradient(135deg, #ff6b6b, #ffa94d); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;">
+            <i class="fas fa-heart-pulse" style="color:#ff6b6b; -webkit-text-fill-color: initial;"></i> Health Advice
+        </h1>
+        <p style="color:var(--text-muted);max-width:650px;line-height:1.7; font-size: 1.1rem; margin: 0 auto;">
+            Understanding air quality levels and their health impacts helps you make smarter decisions. Protect yourself and your family with this guided scale.
+        </p>
+    </div>
+
+    <!-- AQI levels -->
+    <h2 class="section-title" style="text-align: center; margin-bottom: 2rem;">AQI Levels & Recommendations</h2>
+    <div class="aqi-level-cards">
+
+        <!-- Good -->
+        <div class="level-card" style="--lc-color:#00e400;--lc-rgb:0,228,64;">
+            <div class="lc-aqi-box"><div class="lc-aqi-num" style="font-size:1.4rem;">0-50</div><div style="font-size:0.6rem;text-align:center;">GOOD</div></div>
+            <div class="lc-body">
+                <div class="lc-label">Good</div>
+                <div class="lc-desc">Air quality is satisfactory, and air pollution poses little or no risk. A perfect day for outdoor activities.</div>
+                <div class="lc-groups"><span class="lc-group">👨‍👩‍👧 General Public</span><span class="lc-group">🧒 Children</span><span class="lc-group">🏃 Athletes</span><span class="lc-group">👵 Elderly</span></div>
+                <div class="lc-tips">
+                    <div class="lc-tip"><i class="fas fa-check-circle lc-tip-icon"></i>Enjoy outdoor activities freely</div>
+                    <div class="lc-tip"><i class="fas fa-check-circle lc-tip-icon"></i>Open windows for natural ventilation</div>
+                    <div class="lc-tip"><i class="fas fa-check-circle lc-tip-icon"></i>Ideal time for exercise and sports outdoors</div>
+                </div>
+            </div>
+            <div class="lc-emoji">😊</div>
+        </div>
+
+        <!-- Moderate -->
+        <div class="level-card" style="--lc-color:#ffff00;--lc-rgb:255,255,0;">
+            <div class="lc-aqi-box" style="color:#b2b200; border-color: rgba(255,255,0,0.5);"><div class="lc-aqi-num" style="font-size:1.2rem;">51-100</div><div style="font-size:0.5rem;text-align:center;">MODERATE</div></div>
+            <div class="lc-body">
+                <div class="lc-label" style="color:#b2b200;">Moderate</div>
+                <div class="lc-desc">Acceptable air quality. Some pollutants may be a moderate health concern for sensitive individuals.</div>
+                <div class="lc-groups"><span class="lc-group">🫁 Respiratory conditions</span><span class="lc-group">❤️ Heart conditions</span></div>
+                <div class="lc-tips">
+                    <div class="lc-tip"><i class="fas fa-info-circle lc-tip-icon" style="color:#b2b200;"></i>Sensitive groups should limit prolonged outdoor exertion</div>
+                    <div class="lc-tip"><i class="fas fa-check-circle lc-tip-icon" style="color:#b2b200;"></i>Most people can continue normal activities</div>
+                    <div class="lc-tip"><i class="fas fa-info-circle lc-tip-icon" style="color:#b2b200;"></i>Keep medications accessible if you have asthma</div>
+                </div>
+            </div>
+            <div class="lc-emoji">🙂</div>
+        </div>
+
+        <!-- Unhealthy for Sensitive Groups -->
+        <div class="level-card" style="--lc-color:#ff7e00;--lc-rgb:255,126,0;">
+            <div class="lc-aqi-box"><div class="lc-aqi-num" style="font-size:1.2rem;">101-150</div><div style="font-size:0.5rem;text-align:center;">SENSITIVE</div></div>
+            <div class="lc-body">
+                <div class="lc-label">Unhealthy for Sensitive Groups</div>
+                <div class="lc-desc">Members of sensitive groups may experience health effects. The general public is less likely to be affected.</div>
+                <div class="lc-groups"><span class="lc-group">🧒 Children</span><span class="lc-group">👵 Elderly</span><span class="lc-group">🫁 Asthma patients</span></div>
+                <div class="lc-tips">
+                    <div class="lc-tip"><i class="fas fa-exclamation-triangle lc-tip-icon"></i>Reduce prolonged or heavy outdoor exertion</div>
+                    <div class="lc-tip"><i class="fas fa-mask lc-tip-icon"></i>Consider wearing a mask (N95 or higher)</div>
+                    <div class="lc-tip"><i class="fas fa-home lc-tip-icon"></i>Sensitive groups should spend more time indoors</div>
+                    <div class="lc-tip"><i class="fas fa-fan lc-tip-icon"></i>Use air purifiers indoors</div>
+                </div>
+            </div>
+            <div class="lc-emoji">😐</div>
+        </div>
+
+        <!-- Unhealthy -->
+        <div class="level-card" style="--lc-color:#ff0000;--lc-rgb:255,0,0;">
+            <div class="lc-aqi-box"><div class="lc-aqi-num" style="font-size:1.2rem;">151-200</div><div style="font-size:0.5rem;text-align:center;">UNHEALTHY</div></div>
+            <div class="lc-body">
+                <div class="lc-label">Unhealthy</div>
+                <div class="lc-desc">Everyone may begin to experience health effects. Sensitive groups may experience more serious health effects.</div>
+                <div class="lc-groups"><span class="lc-group">⚠️ Everyone</span><span class="lc-group">🚨 Sensitive groups — high risk</span></div>
+                <div class="lc-tips">
+                    <div class="lc-tip"><i class="fas fa-ban lc-tip-icon"></i>Avoid prolonged outdoor activities</div>
+                    <div class="lc-tip"><i class="fas fa-mask lc-tip-icon"></i>Wear N95 mask if going outside</div>
+                    <div class="lc-tip"><i class="fas fa-home lc-tip-icon"></i>Keep windows and doors closed</div>
+                    <div class="lc-tip"><i class="fas fa-fan lc-tip-icon"></i>Run HEPA air purifiers continuously</div>
+                    <div class="lc-tip"><i class="fas fa-pills lc-tip-icon"></i>Carry rescue inhalers / medications</div>
+                </div>
+            </div>
+            <div class="lc-emoji">😷</div>
+        </div>
+
+        <!-- Very Unhealthy -->
+        <div class="level-card" style="--lc-color:#8f3f97;--lc-rgb:143,63,151;">
+            <div class="lc-aqi-box"><div class="lc-aqi-num" style="font-size:1.2rem;">201-300</div><div style="font-size:0.5rem;text-align:center;">V. UNHEALTHY</div></div>
+            <div class="lc-body">
+                <div class="lc-label">Very Unhealthy</div>
+                <div class="lc-desc">Health alert — everyone may experience serious health effects. Emergency conditions for sensitive groups.</div>
+                <div class="lc-groups"><span class="lc-group">🚨 Health Emergency</span><span class="lc-group">🏥 Medical attention</span></div>
+                <div class="lc-tips">
+                    <div class="lc-tip"><i class="fas fa-xmark-circle lc-tip-icon"></i>Stay indoors — avoid ALL outdoor activities</div>
+                    <div class="lc-tip"><i class="fas fa-mask lc-tip-icon"></i>N95 mask mandatory if outside is unavoidable</div>
+                    <div class="lc-tip"><i class="fas fa-house-medical lc-tip-icon"></i>Seal gaps under doors and windows</div>
+                    <div class="lc-tip"><i class="fas fa-hospital lc-tip-icon"></i>Seek medical attention if you experience symptoms</div>
+                    <div class="lc-tip"><i class="fas fa-car-side lc-tip-icon"></i>Use recirculated air in vehicles</div>
+                </div>
+            </div>
+            <div class="lc-emoji">🚨</div>
+        </div>
+        
+        <!-- Hazardous -->
+        <div class="level-card" style="--lc-color:#7e0023;--lc-rgb:126,0,35;">
+            <div class="lc-aqi-box" style="border-color: rgba(255,100,100,0.5); background: rgba(126,0,35,0.4);"><div class="lc-aqi-num" style="font-size:1.4rem;">301+</div><div style="font-size:0.55rem;text-align:center;">HAZARDOUS</div></div>
+            <div class="lc-body">
+                <div class="lc-label">Hazardous</div>
+                <div class="lc-desc">Health warning of emergency conditions. The entire population is more likely to be affected.</div>
+                <div class="lc-groups"><span class="lc-group">☠️ High Danger</span><span class="lc-group">🚫 Do Not Go Outside</span></div>
+                <div class="lc-tips">
+                    <div class="lc-tip"><i class="fas fa-skull-crossbones lc-tip-icon"></i>Everyone should avoid all outdoor exertion</div>
+                    <div class="lc-tip"><i class="fas fa-door-closed lc-tip-icon"></i>Remain indoors and keep activity levels low</div>
+                    <div class="lc-tip"><i class="fas fa-mask lc-tip-icon"></i>Max protection masks required if evactuation needed</div>
+                </div>
+            </div>
+            <div class="lc-emoji">☠️</div>
+        </div>
+    </div>
+
+
+
+    <div style="text-align:center;margin:3rem 0 2rem;">
+        <a href="/search" class="btn-primary"><i class="fas fa-search"></i> Check Your City Now</a>
+    </div>
+</div>
+{% endblock %}

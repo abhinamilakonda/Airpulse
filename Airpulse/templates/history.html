@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Search History — AirPulse{% endblock %}
+
+{% block head %}
+<style>
+.history-page { max-width: 1100px; margin: 0 auto; padding: 2rem; }
+.history-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 1.25rem;
+    margin-top: 2rem;
+}
+.history-card {
+    padding: 1.5rem;
+    border-radius: 16px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    text-decoration: none;
+    color: var(--text);
+    display: block;
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+}
+.history-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--aqi-color, var(--accent));
+}
+.history-card:hover { transform: translateY(-4px); border-color: rgba(0,200,255,0.3); box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
+.hc-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 1rem; }
+.hc-city { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1.2rem; }
+.hc-country { font-size: 0.75rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; margin-top: 0.15rem; }
+.hc-aqi {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 2rem;
+    line-height: 1;
+}
+.hc-label { font-size: 0.7rem; color: var(--text-muted); text-align: right; margin-top: 0.2rem; }
+.hc-pollutants {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+.hc-poll {
+    background: rgba(0,0,0,0.2);
+    border-radius: 8px;
+    padding: 0.5rem;
+    text-align: center;
+}
+.hc-poll-name { font-size: 0.65rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; margin-bottom: 0.2rem; }
+.hc-poll-val { font-family: 'Syne', sans-serif; font-weight: 600; font-size: 0.85rem; }
+.hc-footer { display: flex; justify-content: space-between; align-items: center; }
+.hc-time { font-size: 0.7rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.3rem; }
+.hc-count {
+    background: rgba(0,200,255,0.08);
+    border: 1px solid rgba(0,200,255,0.15);
+    color: var(--accent);
+    font-size: 0.7rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 50px;
+    font-family: 'JetBrains Mono', monospace;
+}
+.empty-state {
+    text-align: center;
+    padding: 5rem 2rem;
+}
+.empty-icon { font-size: 4rem; margin-bottom: 1.5rem; opacity: 0.3; }
+.empty-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1.5rem; margin-bottom: 0.5rem; }
+.empty-sub { color: var(--text-muted); margin-bottom: 2rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="history-page">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;">
+        <div>
+            <h1 style="font-family:'Syne',sans-serif;font-weight:800;font-size:2rem;letter-spacing:-0.02em;">
+                <i class="fas fa-clock-rotate-left" style="color:var(--accent);"></i> Search History
+            </h1>
+            <p style="color:var(--text-muted);font-size:0.875rem;margin-top:0.25rem;">
+                {% if error %}{{ error | safe }}{% endif %}
+            </p>
+        </div>
+        <a href="/search" class="btn-primary"><i class="fas fa-plus"></i> New Search</a>
+    </div>
+
+    {% if records %}
+    <div style="display:flex;gap:1rem;margin-top:1.5rem;flex-wrap:wrap;">
+        <div style="padding:0.6rem 1.2rem;border-radius:10px;border:1px solid var(--card-border);font-size:0.85rem;background:rgba(0,200,255,0.05);">
+            <i class="fas fa-database" style="color:var(--accent);"></i>
+            <strong>{{ records|length }}</strong> cities you have searched
+        </div>
+    </div>
+
+    <div class="history-grid">
+        {% for rec in records %}
+        <div class="history-card" data-style="--aqi-color:{{ rec.aqi_color }};">
+            <a href="/dashboard?city={{ rec.city }}{% if rec.lat %}&lat={{ rec.lat }}&lon={{ rec.lon }}{% endif %}" style="position:absolute; inset:0; z-index:1; outline:none;"></a>
+            <div class="hc-header" style="position:relative; z-index:2; pointer-events: none;">
+                <div>
+                    <div class="hc-city">{{ rec.city }}</div>
+                    {% set location_parts = [] %}
+                    {% if rec.district %}{% set _ = location_parts.append(rec.district) %}{% endif %}
+                    {% if rec.state and rec.state != rec.district %}{% set _ = location_parts.append(rec.state) %}{% endif %}
+                    {% if rec.country %}{% set _ = location_parts.append(rec.country) %}{% endif %}
+                    <div class="hc-country">
+                        {% if location_parts %}
+                            {{ location_parts | join(', ') }}
+                        {% else %}
+                            {{ rec.country }}
+                        {% endif %}
+                    </div>
+                </div>
+                <div style="text-align:right;">
+                    <div class="hc-aqi" data-style="color:{{ rec.aqi_color }};">{{ rec.aqi_100 }}</div>
+                    <div class="hc-label">{{ rec.aqi_label }}</div>
+                    {% if session.get('user_id') %}
+                    <form action="/history/delete/{{ rec.city }}" method="POST" style="margin-top: 0.5rem; pointer-events: auto;">
+                        <button type="submit" style="background:transparent; border:none; color:#ff5252; cursor:pointer; font-size:0.75rem; transition:color 0.2s;" onmouseover="this.style.color='#ff0000'" onmouseout="this.style.color='#ff5252'">
+                            <i class="fas fa-trash"></i> Delete
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="hc-pollutants" style="position:relative; z-index:2; pointer-events:none;">
+                <div class="hc-poll">
+                    <div class="hc-poll-name">PM2.5</div>
+                    <div class="hc-poll-val">{{ rec.pm2_5 }}</div>
+                </div>
+                <div class="hc-poll">
+                    <div class="hc-poll-name">PM10</div>
+                    <div class="hc-poll-val">{{ rec.pm10 }}</div>
+                </div>
+                <div class="hc-poll">
+                    <div class="hc-poll-name">NO₂</div>
+                    <div class="hc-poll-val">{{ rec.no2 }}</div>
+                </div>
+            </div>
+            <div class="hc-footer" style="position:relative; z-index:2; pointer-events:none;">
+                <div class="hc-time">
+                    <i class="fas fa-clock"></i>
+                    {{ rec.timestamp[:16].replace('T',' ') if rec.timestamp else 'N/A' }}
+                </div>
+                <div class="hc-count">
+                    {{ rec.get('search_count', 1) }}× searched
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-icon">🌍</div>
+        <div class="empty-title">No searches yet</div>
+        <div class="empty-sub">Start searching for cities to build your history</div>
+        <a href="/search" class="btn-primary"><i class="fas fa-search"></i> Search a City</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

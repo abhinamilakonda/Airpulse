@@ -1,0 +1,690 @@
+{% extends "base.html" %}
+{% block title %}Charts — {{ data.city }} — AirPulse{% endblock %}
+
+{% block head %}
+<style>
+.charts-page { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+.page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+.chart-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+.chart-grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+@media(max-width: 900px) { .chart-grid, .chart-grid-3 { grid-template-columns: 1fr; } }
+@keyframes chartEnter {
+    from { opacity: 0; transform: translateY(40px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.chart-card {
+    background: var(--card);
+    border: 2px solid rgba(0, 200, 255, 0.4);
+    border-radius: 20px;
+    padding: 1.75rem;
+    transition: all 0.4s ease;
+    animation: chartEnter 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    box-shadow: 0 10px 30px -10px rgba(0,0,0,0.6), inset 0 0 0 2px rgba(0,200,255,0.1), inset 0 0 30px rgba(0, 200, 255, 0.15);
+}
+.chart-grid .chart-card:nth-child(1) { animation-delay: 0.1s; }
+.chart-grid .chart-card:nth-child(2) { animation-delay: 0.25s; }
+.chart-grid-3 .chart-card:nth-child(1) { animation-delay: 0.1s; }
+.chart-grid-3 .chart-card:nth-child(2) { animation-delay: 0.25s; }
+.chart-grid-3 .chart-card:nth-child(3) { animation-delay: 0.4s; }
+.chart-card:hover {
+    border-color: rgba(43, 255, 172, 0.8);
+    box-shadow: 0 20px 40px -10px rgba(0,0,0,0.8), inset 0 0 0 3px rgba(43, 255, 172, 0.4), inset 0 0 40px rgba(43, 255, 172, 0.25), 0 0 25px rgba(43, 255, 172, 0.3);
+    transform: translateY(-5px);
+}
+.chart-card.full { grid-column: 1 / -1; }
+.chart-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    margin-bottom: 0.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.chart-subtitle { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 1.25rem; }
+.chart-canvas-wrap { position: relative; }
+
+/* Gauge */
+.gauge-wrap { display: flex; align-items: center; justify-content: center; flex-direction: column; padding: 1rem 0; }
+.gauge-label { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 2rem; margin-top: 0.5rem; }
+.gauge-sub { font-size: 0.8rem; color: var(--text-muted); }
+
+/* Heatmap */
+.heatmap-grid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 4px;
+}
+.heatmap-cell {
+    aspect-ratio: 1;
+    border-radius: 4px;
+    transition: transform 0.2s;
+    cursor: default;
+    position: relative;
+}
+.heatmap-cell:hover { transform: scale(1.3); z-index: 10; }
+
+/* Legend */
+.legend-row { display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; margin-top: 1rem; }
+.legend-item { display: flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; color: var(--text-muted); }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+/* Pollutant tabs */
+.chart-tabs { display: flex; gap: 0.4rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+.chart-tab {
+    padding: 0.35rem 0.85rem;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-family: 'JetBrains Mono', monospace;
+    cursor: pointer;
+    border: 1px solid var(--card-border);
+    color: var(--text-muted);
+    transition: all 0.2s;
+    background: transparent;
+}
+.chart-tab.active, .chart-tab:hover {
+    background: rgba(0,200,255,0.1);
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+/* Current values row */
+.values-row {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+}
+.val-badge {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    border-radius: 10px;
+    border: 1px solid var(--card-border);
+    background: rgba(0,0,0,0.2);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+}
+.val-badge .dot { width: 8px; height: 8px; border-radius: 50%; }
+
+/* Carousel Styles */
+.carousel-wrapper {
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 2rem;
+}
+.carousel-track {
+    display: flex;
+    transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+}
+.carousel-slide {
+    min-width: 100%;
+    flex-shrink: 0;
+    padding: 0.5rem; /* slight padding to avoid clipping box-shadows */
+}
+.carousel-nav {
+    display: flex;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+}
+.carousel-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.2);
+    cursor: pointer;
+    border: none;
+    transition: all 0.3s;
+}
+.carousel-dot.active {
+    background: var(--accent);
+    transform: scale(1.3);
+    box-shadow: 0 0 10px rgba(43,255,172,0.4);
+}
+.carousel-arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    background: rgba(10, 25, 47, 0.7);
+    color: var(--text);
+    border: 1px solid var(--card-border);
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 10;
+    transition: all 0.2s;
+    backdrop-filter: blur(4px);
+}
+.carousel-arrow:hover {
+    background: var(--accent);
+    color: #000;
+    box-shadow: 0 0 15px rgba(43, 255, 172, 0.4);
+    border-color: var(--accent);
+}
+.carousel-arrow.prev { left: 10px; }
+.carousel-arrow.next { right: 10px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="charts-page">
+    <div class="page-header">
+        <div>
+            <h1 style="font-family:'Syne',sans-serif;font-weight:800;font-size:2rem;letter-spacing:-0.02em;margin-bottom:0.2rem;">
+                <div class="gauge-label" data-style="color:{{ data.aqi_color }};">{{ data.aqi_100 }}</div>
+                {{ data.city }} Charts
+            </h1>
+            {% set location_parts = [] %}
+            {% if data.district %}{% set _ = location_parts.append(data.district) %}{% endif %}
+            {% if data.state and data.state != data.district %}{% set _ = location_parts.append(data.state) %}{% endif %}
+            {% if data.country %}{% set _ = location_parts.append(data.country) %}{% endif %}
+            {% if location_parts %}
+                <div style="font-size: 0.9rem; color: var(--text); font-weight: 600; margin-bottom: 0.2rem;">
+                    {{ location_parts | join(', ') }}
+                </div>
+            {% endif %}
+            <p style="color:var(--text-muted);font-size:0.875rem;">Comprehensive air quality visualizations</p>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <a href="/dashboard?city={{ data.city }}" class="btn-ghost"><i class="fas fa-gauge-high"></i> Dashboard</a>
+            <a href="/search" class="btn-primary"><i class="fas fa-search"></i> New Search</a>
+        </div>
+    </div>
+
+    <!-- Current values quick reference -->
+    <div class="values-row">
+        <div class="val-badge"><div class="dot" style="background:#ff6b6b;"></div>PM2.5: {{ data.pm2_5 }} μg/m³</div>
+        <div class="val-badge"><div class="dot" style="background:#ffa94d;"></div>PM10: {{ data.pm10 }} μg/m³</div>
+        <div class="val-badge"><div class="dot" style="background:#74c0fc;"></div>CO: {{ data.co }} μg/m³</div>
+        <div class="val-badge"><div class="dot" style="background:#a9e34b;"></div>NO₂: {{ data.no2 }} μg/m³</div>
+        <div class="val-badge"><div class="dot" style="background:#f783ac;"></div>SO₂: {{ data.so2 }} μg/m³</div>
+        <div class="val-badge"><div class="dot" style="background:#cc5de8;"></div>O₃: {{ data.o3 }} μg/m³</div>
+    </div>
+
+    <div class="carousel-wrapper">
+        <button class="carousel-arrow prev" onclick="prevSlide()"><i class="fas fa-chevron-left"></i></button>
+        <button class="carousel-arrow next" onclick="nextSlide(true)"><i class="fas fa-chevron-right"></i></button>
+        
+        <div class="carousel-track" id="carouselTrack">
+            
+            <!-- Slide 1: Full-width forecast -->
+            <div class="carousel-slide">
+                <div class="chart-card">
+                    <div class="chart-title"><i class="fas fa-chart-line" style="color:#00c8ff;"></i> 24-Hour AQI Forecast Trend</div>
+                    <div class="chart-subtitle">Predicted Air Quality Index for the next 24 hours</div>
+                    <div class="chart-canvas-wrap">
+                        <canvas id="forecastLine" height="80"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Slide 2: 2 charts -->
+            <div class="carousel-slide">
+                <div class="chart-grid">
+                    <!-- Multi-pollutant line chart -->
+                    <div class="chart-card">
+                        <div class="chart-title"><i class="fas fa-chart-area" style="color:#a9e34b;"></i> Pollutant Forecast Lines</div>
+                        <div class="chart-subtitle">PM2.5, PM10, NO₂, O₃ over 24 hours</div>
+                        <div class="chart-tabs">
+                            <button class="chart-tab active" onclick="switchPollutantChart('all',this)">All</button>
+                            <button class="chart-tab" onclick="switchPollutantChart('pm',this)">Particulates</button>
+                            <button class="chart-tab" onclick="switchPollutantChart('gas',this)">Gases</button>
+                        </div>
+                        <canvas id="multiLine" height="180"></canvas>
+                    </div>
+                    <!-- Radar / Spider chart -->
+                    <div class="chart-card">
+                        <div class="chart-title"><i class="fas fa-circle-half-stroke" style="color:#cc5de8;"></i> Pollution Radar</div>
+                        <div class="chart-subtitle">Current pollutant levels vs safe thresholds</div>
+                        <canvas id="radarChart" height="180"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Slide 3: 3 charts -->
+            <div class="carousel-slide">
+                <div class="chart-grid-3">
+                    <!-- Doughnut -->
+                    <div class="chart-card">
+                        <div class="chart-title"><i class="fas fa-circle-notch" style="color:#ffa94d;"></i> Composition</div>
+                        <div class="chart-subtitle">Pollutant share distribution</div>
+                        <canvas id="doughnutChart" height="200"></canvas>
+                    </div>
+                    <!-- Polar area -->
+                    <div class="chart-card">
+                        <div class="chart-title"><i class="fas fa-star" style="color:#f783ac;"></i> Polar Area</div>
+                        <div class="chart-subtitle">Relative pollutant magnitude</div>
+                        <canvas id="polarChart" height="200"></canvas>
+                    </div>
+                    <!-- Gauge-style bar -->
+                    <div class="chart-card">
+                        <div class="chart-title"><i class="fas fa-gauge-high" style="color:#74c0fc;"></i> AQI Gauge</div>
+                        <div class="chart-subtitle">Current air quality index level</div>
+                        <canvas id="gaugeChart" height="200"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Slide 4: Bar charts -->
+            <div class="carousel-slide">
+                <div class="chart-grid">
+                    <div class="chart-card">
+                        <div class="chart-title"><i class="fas fa-chart-bar" style="color:#38d9a9;"></i> Hourly PM2.5 Forecast</div>
+                        <div class="chart-subtitle">Fine particulate matter next 12 hours</div>
+                        <canvas id="pmBarChart" height="180"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <div class="chart-title"><i class="fas fa-chart-bar" style="color:#ff6b6b;"></i> Hourly NO₂ & O₃</div>
+                        <div class="chart-subtitle">Gas pollutants forecast</div>
+                        <canvas id="gasBarChart" height="180"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Slide 5: Heatmap + Area -->
+            <div class="carousel-slide">
+                <div class="chart-grid">
+                    <div class="chart-card">
+                        <div class="chart-title"><i class="fas fa-th" style="color:#ffa94d;"></i> AQI Heatmap — Forecast Hours</div>
+                        <div class="chart-subtitle">Color-coded intensity grid for each forecast hour</div>
+                        <div class="heatmap-grid" id="heatmapGrid"></div>
+                        <div class="legend-row">
+                            <div class="legend-item"><div class="legend-dot" style="background:#00e400;"></div>Good (0-50)</div>
+                            <div class="legend-item"><div class="legend-dot" style="background:#ffff00;"></div>Moderate (51-100)</div>
+                            <div class="legend-item"><div class="legend-dot" style="background:#ff7e00;"></div>Unhealthy for Sensitive (101-150)</div>
+                            <div class="legend-item"><div class="legend-dot" style="background:#ff0000;"></div>Unhealthy (151-200)</div>
+                            <div class="legend-item"><div class="legend-dot" style="background:#8f3f97;"></div>Very Unhealthy (201-300)</div>
+                            <div class="legend-item"><div class="legend-dot" style="background:#7e0023;"></div>Hazardous (301+)</div>
+                        </div>
+                    </div>
+                    <!-- Stacked area chart -->
+                    <div class="chart-card">
+                        <div class="chart-title"><i class="fas fa-layer-group" style="color:#cc5de8;"></i> Stacked Pollutant Forecast</div>
+                        <div class="chart-subtitle">Combined PM2.5 + PM10 + O₃ accumulation over 24h</div>
+                        <canvas id="stackedChart" height="180"></canvas>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+        
+        <!-- Carousel Controls -->
+        <div class="carousel-nav" id="carouselNav">
+            <button class="carousel-dot active" onclick="goToSlide(0)"></button>
+            <button class="carousel-dot" onclick="goToSlide(1)"></button>
+            <button class="carousel-dot" onclick="goToSlide(2)"></button>
+            <button class="carousel-dot" onclick="goToSlide(3)"></button>
+            <button class="carousel-dot" onclick="goToSlide(4)"></button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script id="charts-data" type="application/json">
+{
+  "forecast": {{ data.forecast | tojson }},
+  "pm2_5": {{ data.pm2_5 }},
+  "pm10": {{ data.pm10 }},
+  "co": {{ data.co }},
+  "no2": {{ data.no2 }},
+  "so2": {{ data.so2 }},
+  "o3": {{ data.o3 }},
+  "aqi": {{ data.aqi }}
+}
+</script>
+<script>
+const payload = JSON.parse(document.getElementById('charts-data').textContent);
+const forecast = payload.forecast;
+function getAqiColor(aqi) {
+    if (aqi <= 50) return '#00e400';
+    if (aqi <= 100) return '#ffff00';
+    if (aqi <= 150) return '#ff7e00';
+    if (aqi <= 200) return '#ff0000';
+    if (aqi <= 300) return '#8f3f97';
+    return '#7e0023';
+}
+
+Chart.defaults.color = '#6b8fa8';
+Chart.defaults.borderColor = 'rgba(0,200,255,0.06)';
+Chart.defaults.animation = {
+    duration: 1000,
+    easing: 'easeOutQuart'
+};
+
+const labels12 = forecast.slice(0,12).map(f => { const d=new Date(f.dt*1000); return d.getHours()+':00'; });
+const labels24 = forecast.slice(0,24).map(f => { const d=new Date(f.dt*1000); return d.getHours()+':00'; });
+
+// 1. Forecast line (full-width, gradient fill)
+const ctx1 = document.getElementById('forecastLine').getContext('2d');
+const grad1 = ctx1.createLinearGradient(0,0,0,200);
+grad1.addColorStop(0,'rgba(0,200,255,0.25)');
+grad1.addColorStop(1,'rgba(0,200,255,0)');
+
+new Chart(ctx1, {
+    type:'line',
+    data:{
+        labels:labels24,
+        datasets:[{
+            label:'AQI Level',
+            data:forecast.slice(0,24).map(f=>f.aqi),
+            borderColor:'#00c8ff',
+            backgroundColor:grad1,
+            borderWidth:2.5,
+            pointRadius:4,
+            pointHoverRadius:7,
+            pointBackgroundColor:forecast.slice(0,24).map(f=>getAqiColor(f.aqi) || '#00c8ff'),
+            tension:0.4, fill:true
+        }]
+    },
+    options:{
+        responsive:true,
+        interaction:{mode:'index',intersect:false},
+        plugins:{
+            legend:{display:false},
+            tooltip:{
+                backgroundColor:'rgba(4,13,26,0.9)',
+                borderColor:'rgba(0,200,255,0.2)',
+                borderWidth:1,
+                titleFont:{family:'Syne',weight:'bold'},
+                bodyFont:{family:'JetBrains Mono',size:11}
+            }
+        },
+        scales:{
+            y:{beginAtZero: true, suggestedMax: 150, ticks:{font:{family:'JetBrains Mono',size:11}},grid:{color:'rgba(0,200,255,0.05)'}},
+            x:{ticks:{maxTicksLimit:12,font:{family:'JetBrains Mono',size:10}},grid:{display:false}}
+        }
+    }
+});
+
+// 2. Multi-pollutant line chart
+let multiChart;
+function buildMultiChart(mode) {
+    const datasets = [];
+    if(mode === 'all' || mode === 'pm') {
+        datasets.push({label:'PM2.5',data:forecast.slice(0,24).map(f=>f.pm2_5),borderColor:'#ff6b6b',backgroundColor:'rgba(255,107,107,0.08)',borderWidth:2,tension:0.4,fill:true,pointRadius:2});
+        datasets.push({label:'PM10',data:forecast.slice(0,24).map(f=>f.pm10),borderColor:'#ffa94d',backgroundColor:'rgba(255,169,77,0.06)',borderWidth:2,tension:0.4,fill:true,pointRadius:2});
+    }
+    if(mode === 'all' || mode === 'gas') {
+        datasets.push({label:'NO₂',data:forecast.slice(0,24).map(f=>f.no2),borderColor:'#a9e34b',backgroundColor:'rgba(169,227,75,0.06)',borderWidth:2,tension:0.4,fill:false,pointRadius:2});
+        datasets.push({label:'O₃',data:forecast.slice(0,24).map(f=>f.o3),borderColor:'#cc5de8',backgroundColor:'rgba(204,93,232,0.06)',borderWidth:2,tension:0.4,fill:false,pointRadius:2});
+    }
+    if(multiChart) multiChart.destroy();
+    multiChart = new Chart(document.getElementById('multiLine'), {
+        type:'line',data:{labels:labels24,datasets},
+        options:{
+            responsive:true,
+            plugins:{
+                legend:{labels:{font:{family:'DM Sans',size:11},boxWidth:12}},
+                tooltip:{backgroundColor:'rgba(4,13,26,0.9)',borderColor:'rgba(0,200,255,0.2)',borderWidth:1}
+            },
+            scales:{
+                y:{ticks:{font:{family:'JetBrains Mono',size:10}},grid:{color:'rgba(0,200,255,0.05)'}},
+                x:{ticks:{maxTicksLimit:8,font:{family:'JetBrains Mono',size:10}},grid:{display:false}}
+            }
+        }
+    });
+}
+buildMultiChart('all');
+
+function switchPollutantChart(mode, btn) {
+    document.querySelectorAll('.chart-tab').forEach(t=>t.classList.remove('active'));
+    btn.classList.add('active');
+    buildMultiChart(mode);
+}
+
+// 3. Radar chart
+new Chart(document.getElementById('radarChart'), {
+    type:'radar',
+    data:{
+        labels:['PM2.5','PM10','CO/100','NO₂','SO₂','O₃'],
+        datasets:[
+            {
+                label:'Current',
+            data:[payload.pm2_5, payload.pm10, payload.co/100, payload.no2, payload.so2, payload.o3],
+                backgroundColor:'rgba(0,200,255,0.15)',
+                borderColor:'#00c8ff',
+                borderWidth:2,
+                pointBackgroundColor:'#00c8ff',
+                pointRadius:4
+            },
+            {
+                label:'Safe Limit',
+                data:[25,50,40,40,20,60],
+                backgroundColor:'rgba(0,230,118,0.08)',
+                borderColor:'rgba(0,230,118,0.4)',
+                borderWidth:1.5,
+                borderDash:[5,5],
+                pointBackgroundColor:'rgba(0,230,118,0.5)',
+                pointRadius:3
+            }
+        ]
+    },
+    options:{
+        responsive:true,
+        plugins:{legend:{labels:{font:{family:'DM Sans',size:11},boxWidth:12}}},
+        scales:{r:{
+            ticks:{font:{family:'JetBrains Mono',size:9},backdropColor:'transparent'},
+            grid:{color:'rgba(0,200,255,0.08)'},
+            angleLines:{color:'rgba(0,200,255,0.08)'},
+            pointLabels:{font:{family:'Syne',size:11,weight:'bold'}}
+        }}
+    }
+});
+
+// 4. Doughnut
+new Chart(document.getElementById('doughnutChart'), {
+    type:'doughnut',
+    data:{
+        labels:['PM2.5','PM10','CO/100','NO₂','SO₂','O₃'],
+        datasets:[{
+            data:[payload.pm2_5, payload.pm10, payload.co/100, payload.no2, payload.so2, payload.o3],
+            backgroundColor:['#ff6b6b','#ffa94d','#74c0fc','#a9e34b','#f783ac','#cc5de8'],
+            borderColor:'rgba(4,13,26,0.8)',
+            borderWidth:3,
+            hoverOffset:10
+        }]
+    },
+    options:{
+        cutout:'60%',
+        plugins:{
+            legend:{position:'bottom',labels:{font:{family:'DM Sans',size:10},boxWidth:10,padding:8}}
+        }
+    }
+});
+
+// 5. Polar area
+new Chart(document.getElementById('polarChart'), {
+    type:'polarArea',
+    data:{
+        labels:['PM2.5','PM10','CO/100','NO₂','SO₂','O₃'],
+        datasets:[{
+            data:[payload.pm2_5, payload.pm10, payload.co/100, payload.no2, payload.so2, payload.o3],
+            backgroundColor:['rgba(255,107,107,0.7)','rgba(255,169,77,0.7)','rgba(116,192,252,0.7)','rgba(169,227,75,0.7)','rgba(247,131,172,0.7)','rgba(204,93,232,0.7)'],
+            borderColor:['#ff6b6b','#ffa94d','#74c0fc','#a9e34b','#f783ac','#cc5de8'],
+            borderWidth:1.5
+        }]
+    },
+    options:{
+        plugins:{legend:{position:'bottom',labels:{font:{family:'DM Sans',size:10},boxWidth:10,padding:8}}},
+        scales:{r:{
+            ticks:{font:{family:'JetBrains Mono',size:9},backdropColor:'transparent'},
+            grid:{color:'rgba(0,200,255,0.07)'}
+        }}
+    }
+});
+
+// 6. Gauge-style using doughnut
+const aqiVal = payload.aqi;
+const gaugeColor = getAqiColor(aqiVal);
+new Chart(document.getElementById('gaugeChart'), {
+    type:'doughnut',
+    data:{
+        datasets:[{
+            data:[aqiVal, Math.max(0, 500-aqiVal)],
+            backgroundColor:[gaugeColor, 'rgba(255,255,255,0.05)'],
+            borderWidth:0,
+            circumference:180,
+            rotation:-90
+        }]
+    },
+    options:{
+        cutout:'75%',
+        plugins:{
+            legend:{display:false},
+            tooltip:{enabled:false},
+        }
+    },
+    plugins:[{
+        id:'gaugeText',
+        afterDraw(chart) {
+            const {ctx,chartArea:{left,right,top,bottom,width,height}} = chart;
+            ctx.save();
+            const cx = left + width/2, cy = top + height * 0.75;
+            ctx.font = `bold 2.5rem Syne, sans-serif`;
+            ctx.fillStyle = gaugeColor;
+            ctx.textAlign = 'center';
+            ctx.fillText(aqiVal, cx, cy);
+            ctx.font = `0.75rem DM Sans, sans-serif`;
+            ctx.fillStyle = '#6b8fa8';
+            ctx.fillText('AQI Level', cx, cy + 24);
+            ctx.restore();
+        }
+    }]
+});
+
+// 7. PM bar chart
+new Chart(document.getElementById('pmBarChart'), {
+    type:'bar',
+    data:{
+        labels:labels12,
+        datasets:[
+            {label:'PM2.5',data:forecast.slice(0,12).map(f=>f.pm2_5),backgroundColor:'rgba(255,107,107,0.8)',borderRadius:6},
+            {label:'PM10',data:forecast.slice(0,12).map(f=>f.pm10),backgroundColor:'rgba(255,169,77,0.7)',borderRadius:6}
+        ]
+    },
+    options:{
+        responsive:true,
+        plugins:{legend:{labels:{font:{family:'DM Sans',size:11},boxWidth:12}}},
+        scales:{
+            x:{ticks:{font:{family:'JetBrains Mono',size:10}},grid:{display:false}},
+            y:{ticks:{font:{family:'JetBrains Mono',size:10}},grid:{color:'rgba(0,200,255,0.05)'}}
+        }
+    }
+});
+
+// 8. Gas bar chart
+new Chart(document.getElementById('gasBarChart'), {
+    type:'bar',
+    data:{
+        labels:labels12,
+        datasets:[
+            {label:'NO₂',data:forecast.slice(0,12).map(f=>f.no2),backgroundColor:'rgba(169,227,75,0.8)',borderRadius:6},
+            {label:'O₃',data:forecast.slice(0,12).map(f=>f.o3),backgroundColor:'rgba(204,93,232,0.7)',borderRadius:6}
+        ]
+    },
+    options:{
+        responsive:true,
+        plugins:{legend:{labels:{font:{family:'DM Sans',size:11},boxWidth:12}}},
+        scales:{
+            x:{ticks:{font:{family:'JetBrains Mono',size:10}},grid:{display:false}},
+            y:{ticks:{font:{family:'JetBrains Mono',size:10}},grid:{color:'rgba(0,200,255,0.05)'}}
+        }
+    }
+});
+
+const heatmap = document.getElementById('heatmapGrid');
+forecast.slice(0,24).forEach((f,i) => {
+    const cell = document.createElement('div');
+    cell.className = 'heatmap-cell';
+    cell.style.background = getAqiColor(f.aqi);
+    cell.style.opacity = '0.75';
+    const d = new Date(f.dt*1000);
+    cell.title = `${d.getHours()}:00 — AQI: ${f.aqi} — PM2.5: ${f.pm2_5}`;
+    heatmap.appendChild(cell);
+});
+
+// 10. Stacked area
+const ctx10 = document.getElementById('stackedChart').getContext('2d');
+const g1 = ctx10.createLinearGradient(0,0,0,200); g1.addColorStop(0,'rgba(255,107,107,0.4)'); g1.addColorStop(1,'rgba(255,107,107,0)');
+const g2 = ctx10.createLinearGradient(0,0,0,200); g2.addColorStop(0,'rgba(255,169,77,0.35)'); g2.addColorStop(1,'rgba(255,169,77,0)');
+const g3 = ctx10.createLinearGradient(0,0,0,200); g3.addColorStop(0,'rgba(204,93,232,0.3)'); g3.addColorStop(1,'rgba(204,93,232,0)');
+new Chart(ctx10, {
+    type:'line',
+    data:{
+        labels:labels24,
+        datasets:[
+            {label:'PM2.5',data:forecast.slice(0,24).map(f=>f.pm2_5),backgroundColor:g1,borderColor:'#ff6b6b',borderWidth:1.5,tension:0.4,fill:true,pointRadius:0},
+            {label:'PM10',data:forecast.slice(0,24).map(f=>f.pm10),backgroundColor:g2,borderColor:'#ffa94d',borderWidth:1.5,tension:0.4,fill:true,pointRadius:0},
+            {label:'O₃',data:forecast.slice(0,24).map(f=>f.o3),backgroundColor:g3,borderColor:'#cc5de8',borderWidth:1.5,tension:0.4,fill:true,pointRadius:0}
+        ]
+    },
+    options:{
+        responsive:true,
+        interaction:{mode:'index',intersect:false},
+        plugins:{legend:{labels:{font:{family:'DM Sans',size:11},boxWidth:12}}},
+        scales:{
+            x:{ticks:{maxTicksLimit:12,font:{family:'JetBrains Mono',size:10}},grid:{display:false}},
+            y:{ticks:{font:{family:'JetBrains Mono',size:10}},grid:{color:'rgba(0,200,255,0.04)'}}
+        }
+    }
+});
+
+// Carousel Logic
+let currentSlide = 0;
+const totalSlides = 5;
+const track = document.getElementById('carouselTrack');
+const dots = document.querySelectorAll('.carousel-dot');
+let slideInterval;
+
+function goToSlide(index) {
+    currentSlide = index;
+    track.style.transform = `translateX(-${currentSlide * 100}%)`;
+    dots.forEach((dot, i) => {
+        dot.classList.toggle('active', i === currentSlide);
+    });
+    resetInterval();
+}
+
+function nextSlide(manual = false) {
+    goToSlide((currentSlide + 1) % totalSlides);
+    if (manual) resetInterval();
+}
+
+function prevSlide() {
+    goToSlide((currentSlide - 1 + totalSlides) % totalSlides);
+    resetInterval();
+}
+
+function resetInterval() {
+    clearInterval(slideInterval);
+    slideInterval = setInterval(() => nextSlide(false), 7000); // 7 seconds per slide automatically
+}
+
+resetInterval();
+</script>
+{% endblock %}
